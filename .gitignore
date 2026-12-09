@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+data/
+outputs/
+*.onnx
+*.pt
+*.pt2
+*.safetensors
+wandb/
+.DS_Store
+.ruff_cache/
