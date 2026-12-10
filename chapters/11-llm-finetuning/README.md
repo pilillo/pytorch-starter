@@ -33,7 +33,7 @@ These are rough figures for short sequences (~512 tokens) with gradient checkpoi
    - **After QLoRA, don't merge into the 4-bit base.** Reload the base in bf16, load the adapter on top (`PeftModel.from_pretrained`), then merge.
 
 ## Scripts
-- **`11_lora_manual.py`:** LoRA with a **plain PyTorch loop**, so you can see every step (masking, collate, loop). Expect exact-match accuracy to jump from ~0–30% to ~95–100%.
+- **`11_lora_manual.py`:** LoRA with a **plain PyTorch loop**, so you can see every step (masking, collate, loop). Expect exact-match accuracy to jump from ~0–30% to ~90–100% (measured: 0% → 91% with the default Qwen2.5-0.5B, 1 epoch, fp32 on a GTX 1080).
 - **`11b_qlora_sft.py`:** the same task with **QLoRA + TRL `SFTTrainer`**. This is the practical day-to-day setup.
 - **Changing model:** both take `--model`. Try `Qwen/Qwen2.5-1.5B-Instruct`, `meta-llama/Llama-3.2-1B-Instruct` or `Qwen/Qwen2.5-7B-Instruct` (QLoRA).
 
