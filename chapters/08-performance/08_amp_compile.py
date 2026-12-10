@@ -62,14 +62,16 @@ def bench(name, model, dtype=None, steps=smoke(20, 2)):
 
 # %% Compare: fp32 -> bf16 -> bf16 + compile -> + activation checkpointing
 bench("fp32", Net().to(device))
-if native_bf16(device):  # Ampere+; torch.compile's GPU backend (Triton) also needs sm_70+
+# torch.compile runs on CPU (C++ codegen) and on CUDA GPUs with compute capability >= 7.0 (Triton kernels)
+if device.type == "cpu" or (cuda and torch.cuda.get_device_capability() >= (7, 0)):
+    bench("fp32 + torch.compile", torch.compile(Net().to(device)))
+if native_bf16(device):  # Ampere+
     bench("bf16 autocast", Net().to(device), torch.bfloat16)
     bench("bf16 + torch.compile", torch.compile(Net().to(device)), torch.bfloat16)
     bench("bf16 + act. checkpointing", Net(ckpt=True).to(device), torch.bfloat16)
 elif cuda:  # pre-Ampere: fp16 + GradScaler (on pre-Volta GPUs fp16 is slow: expect no gain)
     bench("fp16 autocast + GradScaler", Net().to(device), torch.float16)
-else:
-    print("(no CUDA: skipping mixed-precision/compile benchmarks)")
+bench("fp32 + act. checkpointing", Net(ckpt=True).to(device))  # trades compute for memory on any device
 
 # %% [markdown]
 # ## Gradient accumulation: effective batch = micro_batch * accum_steps

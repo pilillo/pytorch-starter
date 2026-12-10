@@ -25,6 +25,7 @@
   - Changing input shapes triggers recompiles: use `dynamic=True` or fixed shapes.
   - Debug graph breaks with `TORCH_LOGS=graph_breaks`.
 - **Gradient accumulation with token-level losses (LLMs):** dividing each micro-batch loss by `k` is only exact when every micro-batch has the same number of real (non-`-100`) tokens. Otherwise sum the per-token losses and divide by the total token count of the whole accumulated batch.
+- **Older GPUs (before Volta, e.g. GTX 10xx):** no bf16, and fp16 runs at a fraction of fp32 speed. On a GTX 1080, fp16 autocast was 2.7× *slower* than fp32, so stay in fp32 there. Activation checkpointing still pays off: −64% memory for +39% time.
 - **bf16 doesn't need a GradScaler, fp16 does.** Check support with `torch.cuda.is_bf16_supported()`.
 - **Memory tools:**
   - `torch.cuda.max_memory_allocated()` for the peak.

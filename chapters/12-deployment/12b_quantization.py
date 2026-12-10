@@ -40,22 +40,24 @@ report("bf16", copy.deepcopy(model).to(torch.bfloat16), x.to(torch.bfloat16))
 
 # %% torchao: where PyTorch quantization lives now. quantize_() swaps weights in place.
 try:
-    from torchao.quantization import Int8WeightOnlyConfig, quantize_
+    from torchao.quantization import Int4WeightOnlyConfig, Int8WeightOnlyConfig, quantize_
+except ImportError:
+    quantize_ = None
+    print("torchao not installed: uv sync --extra deploy")
 
+if quantize_:
     m = copy.deepcopy(model)
     quantize_(m, Int8WeightOnlyConfig())  # int8 weights, bf16/fp32 activations
     report("int8 ao", m, x)
 
-    if torch.cuda.is_available() and torch.cuda.get_device_capability() >= (8, 0):  # int4 kernels: bf16, Ampere+
-        from torchao.quantization import Int4WeightOnlyConfig
-
+    # int4 weight-only, the usual LLM serving setting. "tile_packed_to_4d" = the built-in tinygemm kernel:
+    # bf16 on CUDA, compute capability >= 8.0. (The default packing format needs the extra `mslk` package.)
+    if torch.cuda.is_available() and torch.cuda.get_device_capability() >= (8, 0):
         m = copy.deepcopy(model).to("cuda", torch.bfloat16)
-        quantize_(m, Int4WeightOnlyConfig(group_size=128))
+        quantize_(m, Int4WeightOnlyConfig(group_size=128, int4_packing_format="tile_packed_to_4d"))
         report("int4 ao", m, x.to("cuda", torch.bfloat16))
-except ImportError:
-    print("torchao not installed: uv sync --extra deploy")
-except Exception as e:  # torchao moves fast: an API change shouldn't kill the rest of the chapter
-    print("torchao demo failed:", type(e).__name__, e)
+    else:
+        print("int4 ao   skipped: needs an NVIDIA GPU with compute capability >= 8.0")
 
 # %% Legacy: torch.ao dynamic int8 (deprecated in favour of torchao, still common in old code)
 try:
