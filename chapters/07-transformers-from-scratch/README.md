@@ -15,4 +15,16 @@ Block:  x = x + Attention(LN(x))      # tokens look at earlier tokens
 - **Pre-norm residual blocks** (`x + f(LN(x))`) keep deep stacks trainable.
 - **Training objective:** next-token prediction. The targets are the inputs shifted by one, scored with `cross_entropy(logits.view(-1, V), targets.view(-1))`.
 - **Generation:** feed the sequence, take the last logits, divide by the temperature, optionally keep the top-k, sample, append, repeat.
-- **Modern LLMs swap in a few parts:** RoPE instead of learned positions, RMSNorm, SwiGLU MLP, and GQA with a KV cache. The skeleton is the same.
+
+## 07b: what modern LLMs change (`07b_modern_block.py`)
+The skeleton stays the same. Four parts get swapped, and generation gets a cache:
+| Part | GPT-2 style (07) | Llama style (07b) | Why |
+|---|---|---|---|
+| Norm | `LayerNorm` | `RMSNorm` | cheaper, works as well |
+| Positions | learned `pos_emb` | **RoPE**: rotate q/k by position | relative positions, longer contexts |
+| MLP | `Linear → GELU → Linear` | **SwiGLU**: `down(silu(gate(x)) * up(x))` | better quality per param |
+| Attention | one k/v head per q head | **GQA**: q heads share k/v heads | KV cache 4–8× smaller |
+
+- **KV cache:** keys and values of past tokens never change, so generation stores them.
+  - **Prefill** runs the whole prompt in one parallel pass. **Decode** then runs one token per step against the cache.
+  - Its size, `2 · layers · kv_heads · head_dim · tokens · bytes`, is what limits how many requests a server can batch. Llama-3-8B at 8k context takes ~1 GiB per sequence.

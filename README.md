@@ -4,10 +4,10 @@ This is a short, runnable path from **tensors** to **training models** to **fine
 
 ## Quickstart
 ```bash
-make setup        # uv sync --all-extras   (Linux + NVIDIA GPU recommended, see chapters/00-setup)
+make setup        # uv sync with the llm/deploy/dev extras (Linux + NVIDIA GPU recommended, see chapters/00-setup)
 make check-gpu    # torch / CUDA / GPU sanity check
 uv run python chapters/05-training-loop/05_train.py
-make notebooks    # same scripts as Jupyter notebooks in notebooks/
+make notebooks    # generate Jupyter notebooks from the scripts into notebooks/
 make smoke        # run every script in tiny mode (minutes)
 ```
 
@@ -21,23 +21,25 @@ make smoke        # run every script in tiny mode (minutes)
 | 04 | [Data](chapters/04-data) | Dataset, DataLoader, collate, samplers, workers | 15′ |
 | 05 | [Training loop](chapters/05-training-loop) | **the template**: loop, schedulers, eval, checkpoint/resume | 20′ |
 | 06 | [Vision](chapters/06-vision) | CNNs, augmentation, transfer learning | 20′ |
-| 07 | [Transformers from scratch](chapters/07-transformers-from-scratch) | attention, a mini GPT, sampling | 30′ |
+| 07 | [Transformers from scratch](chapters/07-transformers-from-scratch) | attention, a mini GPT, sampling; Llama-style block (RoPE, RMSNorm, SwiGLU, GQA) and KV cache | 40′ |
 | 08 | [Performance](chapters/08-performance) | bf16/AMP, torch.compile, accumulation, checkpointing, profiler | 20′ |
 | 09 | [Distributed](chapters/09-distributed) | DDP, FSDP2, torchrun | 15′ |
 | 10 | [Hugging Face](chapters/10-huggingface) | tokenizers, AutoModel, generate, datasets, Trainer | 20′ |
 | 11 | [LLM fine-tuning](chapters/11-llm-finetuning) | LoRA, QLoRA, SFT with TRL, eval, merging | 30′ |
 | 12 | [Deployment](chapters/12-deployment) | safetensors, torch.export, ONNX, quantization, FastAPI | 20′ |
-| 13 | [Debugging](chapters/13-debugging-pitfalls) | error → fix table, classic bugs reproduced | 10′ |
+| 13 | [Debugging](chapters/13-debugging-pitfalls) | error → fix table, classic and silent bugs reproduced | 15′ |
+| 14 | [LLM serving](chapters/14-llm-serving) | prefill vs decode, TTFT/throughput, streaming, vLLM + LoRA | 25′ |
 
 **Short on time?** [`CHEATSHEET.md`](CHEATSHEET.md) is the whole thing on one page.
 
 ## Paths
 - **"I need to train a model":** 01 → 02 → 03 → 04 → **05** → 06 or 07 → 08
 - **"I need to fine-tune an LLM":** 01 (skim) → **05** → 10 → **11** → 12
+- **"I need to serve an LLM":** 07 (incl. 07b) → 10 → **14** → 12 (quantization)
 - **"My training is broken or slow":** 13 → 08
 
 ## Conventions
-- **Scripts are notebooks too:** they use [jupytext](https://jupytext.readthedocs.io) `# %%` cells, so `make notebooks` converts them and the two never drift apart.
+- **Scripts are notebooks too:** they use [jupytext](https://jupytext.readthedocs.io) `# %%` cells. `make notebooks` generates `notebooks/` from them (gitignored), so edit the `.py` scripts: they're the source of truth.
 - **Smoke mode:** `SMOKE=1` shrinks data, models and steps. That's how `make smoke` tests everything quickly.
 - **Helpers:** `pts/` holds a few tiny ones (`get_device`, `seed_everything`, `Timer`, …). Read them; they're short.
 - **Where files go:** datasets download to `data/`, checkpoints and exports go to `outputs/` (both gitignored).

@@ -85,6 +85,14 @@ model.save_pretrained("adapter");  merged = model.merge_and_unload()
 # inference: tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt", return_dict=True)
 ```
 
+## LLM serving
+```bash
+vllm serve <model> --enable-lora --lora-modules name=adapter_dir   # OpenAI API on :8000 (ch14)
+vllm bench serve --model <model> --dataset-name random --max-concurrency 16   # TTFT / TPOT / throughput
+```
+- **Decode is memory-bound:** tok/s per stream ≤ bandwidth / weight bytes. Quantize weights, batch users.
+- **KV cache bytes** = 2 · layers · kv_heads · head_dim · tokens · bytes (07b). It caps concurrency.
+
 ## When things break
 - **Overfit one batch.** Check `print(x.shape, x.dtype, x.device)`.
 - **Initial loss sanity check:** ≈ `ln(C)` for C classes.
