@@ -38,5 +38,5 @@ for epoch in range(epochs):
 - Seed everything.
 - Run on a tiny subset first. Can you overfit one batch? If not, there's a bug.
 - Gradient clipping.
-- Track val metrics, not just train loss.
+- Track val metrics, not just train loss. Log them somewhere you can plot (`--tb` for TensorBoard; W&B and MLflow work the same way).
 - Keep the best checkpoint.

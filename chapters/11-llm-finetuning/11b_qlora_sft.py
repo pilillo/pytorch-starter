@@ -9,7 +9,7 @@ import sys
 
 import torch
 
-from pts import out_dir, seed_everything, smoke
+from pts import fast_dtype, out_dir, seed_everything, smoke
 from pts.toy_tasks import evaluate, make_examples
 
 if not torch.cuda.is_available():
@@ -26,10 +26,11 @@ p.add_argument("--model", default=smoke("Qwen/Qwen2.5-0.5B-Instruct", "HuggingFa
 args = p.parse_known_args()[0]
 seed_everything(0)
 
-# %% Load the base model in 4-bit NF4
+# %% Load the base model in 4-bit NF4. Weights are stored in 4 bits, matmuls run in `compute` precision.
+compute = fast_dtype(torch.device("cuda"))  # bf16 on Ampere+, fp16 on Volta/Turing, fp32 on older GPUs
 bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
-                         bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True)
-model = AutoModelForCausalLM.from_pretrained(args.model, quantization_config=bnb, dtype=torch.bfloat16,
+                         bnb_4bit_compute_dtype=compute, bnb_4bit_use_double_quant=True)
+model = AutoModelForCausalLM.from_pretrained(args.model, quantization_config=bnb, dtype=compute,
                                              device_map={"": 0})
 tok = AutoTokenizer.from_pretrained(args.model)
 tok.pad_token = tok.pad_token or tok.eos_token
@@ -61,7 +62,8 @@ cfg = SFTConfig(
     lr_scheduler_type="cosine",
     warmup_steps=smoke(10, 0),
     max_length=256,
-    bf16=True,
+    bf16=compute == torch.bfloat16,
+    fp16=compute == torch.float16,
     gradient_checkpointing=True,
     gradient_checkpointing_kwargs={"use_reentrant": False},
     logging_steps=smoke(10, 1),
@@ -75,3 +77,9 @@ trainer.train()
 model.config.use_cache = True
 print(f"AFTER: exact match = {evaluate(model, tok, eval_ex):.0%}")
 trainer.save_model(str(out_dir("11b") / "adapter"))
+
+# %% Merging a QLoRA adapter: reload the base in bf16 (NOT 4-bit), attach the adapter, then merge
+#   from peft import PeftModel
+#   base = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16)
+#   merged = PeftModel.from_pretrained(base, out_dir("11b") / "adapter").merge_and_unload()
+#   merged.save_pretrained(out_dir("11b") / "merged"); tok.save_pretrained(out_dir("11b") / "merged")

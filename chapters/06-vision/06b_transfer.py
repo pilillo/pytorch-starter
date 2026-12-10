@@ -43,12 +43,22 @@ def set_backbone_trainable(model, trainable: bool):
             p.requires_grad_(trainable)
 
 
+def train_mode(model):
+    """model.train(), but frozen BatchNorm layers stay in eval mode.
+    Freezing the weights is not enough: in train mode BN keeps updating its running mean/var,
+    so the "frozen" backbone's features silently drift away from what the pretrained weights produce."""
+    model.train()
+    for m in model.modules():
+        if isinstance(m, nn.BatchNorm2d) and not any(p.requires_grad for p in m.parameters()):
+            m.eval()
+
+
 def fit(model, train_dl, val_dl, epochs, lr, device):
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.05)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=epochs * len(train_dl), pct_start=0.1)
     for epoch in range(epochs):
-        model.train()
+        train_mode(model)
         for x, y in train_dl:
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
             with autocast(device):

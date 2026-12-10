@@ -2,14 +2,13 @@
 # # 10 · transformers & datasets essentials
 
 # %%
-import torch
 from datasets import Dataset
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from pts import get_device, smoke
+from pts import fast_dtype, get_device, smoke
 
 device = get_device()
-dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+dtype = fast_dtype(device)  # bf16 on Ampere+, fp16 on Volta/Turing, fp32 on older GPUs and CPU
 MODEL = smoke("Qwen/Qwen2.5-0.5B-Instruct", "HuggingFaceTB/SmolLM2-135M-Instruct")
 
 # %% Tokenizer: text <-> ids

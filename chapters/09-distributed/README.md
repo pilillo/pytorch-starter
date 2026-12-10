@@ -7,6 +7,9 @@ You need this once a single GPU is too **slow** (use DDP) or the model is too **
 | Each GPU holds | a full model copy | 1/N of params, grads and optimizer state |
 | Use when | the model fits on one GPU | it doesn't, or the optimizer state is huge |
 | Communication | all-reduce grads | all-gather params + reduce-scatter grads |
+| DeepSpeed equivalent | ZeRO-0 | ZeRO-3 (FSDP2 `reshard_after_forward=False` ≈ ZeRO-2) |
+
+**Bigger than FSDP can handle** (100B+ params, or very long sequences)? Combine FSDP with **tensor parallelism** (split each matmul across GPUs inside a node: `torch.distributed.tensor.parallel`) and **pipeline parallelism** (split the layers into stages: `torch.distributed.pipelining`). This is "3D/N-D parallelism", as in [torchtitan](https://github.com/pytorch/torchtitan). Most fine-tuning never needs it.
 
 ## The mental model
 - **`torchrun` starts N processes, one per GPU.** Each process runs *the same script* with different env vars: `RANK`, `LOCAL_RANK`, `WORLD_SIZE`.
@@ -29,4 +32,5 @@ torchrun --nnodes=2 --node_rank=$i --nproc_per_node=8 --rdzv_backend=c10d --rdzv
 - **`find_unused_parameters=True`** is needed only if some params get no gradient in a step. It's slower.
 - **NCCL hangs** usually mean the ranks took different code paths (a rank-0-only forward, say). Debug with `NCCL_DEBUG=INFO` and `TORCH_DISTRIBUTED_DEBUG=DETAIL`.
 - **With DDP, save `model.module.state_dict()`** (the unwrapped model).
+- **Gradient accumulation with DDP:** wrap the non-final micro-steps in `with model.no_sync():`. Otherwise gradients are all-reduced on every micro-batch, which wastes bandwidth.
 - **Don't want to write this by hand?** HF `accelerate` / `Trainer` (ch10) and Lightning wrap all of the above. You'll still debug better knowing it.

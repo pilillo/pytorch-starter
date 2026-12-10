@@ -1,6 +1,7 @@
 # %% [markdown]
 # # 05 · Training template (MNIST)
 # `uv run python 05_train.py --epochs 5` | resume: `--resume` | expect ~98% val accuracy.
+# Logging: `--tb`, then `uv run tensorboard --logdir outputs/05/tb`.
 
 # %%
 import argparse
@@ -24,6 +25,7 @@ class Config:
     patience: int = 3  # early stopping
     num_workers: int = smoke(4, 0)
     resume: bool = False
+    tb: bool = False  # log metrics to TensorBoard
     seed: int = 0
 
 
@@ -96,6 +98,12 @@ def main(cfg: Config):
     sched = torch.optim.lr_scheduler.OneCycleLR(  # warmup + cosine decay, stepped per batch
         opt, max_lr=cfg.lr, total_steps=cfg.epochs * len(train_dl), pct_start=0.1)
 
+    writer = None
+    if cfg.tb:  # W&B instead: wandb.init(config=asdict(cfg)) here, wandb.log({...}) in the loop
+        from torch.utils.tensorboard import SummaryWriter
+
+        writer = SummaryWriter(out_dir("05") / "tb")
+
     start_epoch, best_acc, bad_epochs = 0, 0.0, 0
     if cfg.resume and ckpt_path.exists():  # resume with the SAME config (scheduler length is fixed)
         ck = torch.load(ckpt_path, map_location=device)
@@ -110,6 +118,10 @@ def main(cfg: Config):
         val_loss, val_acc = evaluate(model, val_dl, loss_fn, device)
         print(f"epoch {epoch}: train {train_loss:.4f} | val {val_loss:.4f} acc {val_acc:.4f} "
               f"| lr {sched.get_last_lr()[0]:.2e}")
+        if writer:
+            for k, v in {"loss/train": train_loss, "loss/val": val_loss, "acc/val": val_acc,
+                         "lr": sched.get_last_lr()[0]}.items():
+                writer.add_scalar(k, v, epoch)
 
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
                     "epoch": epoch, "best_acc": max(best_acc, val_acc), "cfg": asdict(cfg)}, ckpt_path)
@@ -121,6 +133,8 @@ def main(cfg: Config):
             if bad_epochs >= cfg.patience:
                 print("early stopping")
                 break
+    if writer:
+        writer.close()
     print(f"best val acc: {best_acc:.4f}  ->  {best_path}")
 
 

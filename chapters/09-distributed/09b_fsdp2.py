@@ -12,7 +12,7 @@ import torch.distributed as dist
 import torch.nn.functional as F
 from torch import nn
 
-from pts import smoke
+from pts import native_bf16, smoke
 
 
 def main():
@@ -29,8 +29,9 @@ def main():
     d = smoke(2048, 128)
     model = nn.Sequential(*[nn.Sequential(nn.Linear(d, d), nn.GELU()) for _ in range(8)], nn.Linear(d, 10)).cuda()
 
-    # Shard each block (unit of all-gather), then the root. bf16 compute, fp32 grad reduction.
-    mp = MixedPrecisionPolicy(param_dtype=torch.bfloat16, reduce_dtype=torch.float32)
+    # Shard each block (unit of all-gather), then the root. bf16 compute, fp32 grad reduction (fp32 if no native bf16).
+    bf16 = native_bf16(torch.device("cuda"))
+    mp = MixedPrecisionPolicy(param_dtype=torch.bfloat16 if bf16 else None, reduce_dtype=torch.float32)
     for block in model[:-1]:
         fully_shard(block, mp_policy=mp)
     fully_shard(model, mp_policy=mp)

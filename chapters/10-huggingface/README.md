@@ -19,6 +19,7 @@ HF models are ordinary `nn.Module`s. Everything from ch01–08 applies to them; 
 - **`datasets`:**
   - `load_dataset(hub_id_or_"json"/"csv")`, then `.map(fn, batched=True)`, `.filter`, `.train_test_split`.
   - Datasets are Arrow-backed and memory-mapped, so they're cheap on RAM.
+  - Too big to download? `load_dataset(..., streaming=True)` gives an iterable you `.map`/`.shuffle(buffer_size=...)` on the fly.
 - **`Trainer` / `TrainingArguments`:** the ch05 loop, plus AMP, gradient accumulation, DDP/FSDP, logging and checkpointing. Choose by task:
   - quick standard fine-tunes: `Trainer`
   - custom research loops: plain PyTorch

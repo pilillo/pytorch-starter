@@ -18,6 +18,18 @@
 | Results differ run to run | unseeded RNG, nondeterministic kernels | `seed_everything(0, deterministic=True)` |
 | Training is slow, GPU at ~30% | data loading or hidden syncs | ch04 workers; remove `.item()`/`print` from the loop; profile (ch08) |
 
+## Silent bugs (no error, wrong results)
+| Symptom | Cause | Fix |
+|---|---|---|
+| Regression loss plateaus high | `pred (B,1)` vs `target (B,)` broadcasts to `(B,B)` | match shapes: `pred.squeeze(-1)`; read the `UserWarning` |
+| Classifier learns slowly, loss stuck above ~1 | `softmax` before `cross_entropy` | pass raw logits |
+| Probabilities don't sum to 1 per sample | `softmax(dim=0)` | `dim=-1` (the class dim) |
+| Right shapes, garbage results | `x.view(B, C, T)` used as a transpose | `x.transpose(1, 2)` / `permute` |
+| Frozen backbone still drifts | BatchNorm running stats update in `train()` | frozen BN in `eval()` (ch06) |
+| Noisy/odd results with tiny batches | BatchNorm with batch size 1–4 | bigger batch, `GroupNorm`/`LayerNorm`, or freeze BN |
+| Val score suspiciously good | leakage: normalization fit on all data, duplicates across splits, random split of time series | fit preprocessing on train only; dedupe; split by time/group |
+| Fine-tuned LLM never stops / answers oddly | pad = EOS masked out of labels; prompt format at inference ≠ training | ch11 gotchas; same `apply_chat_template` everywhere |
+
 ## Debugging habits
 1. **Overfit a single batch.** The loss should go to ~0. If it can't, the bug is in the model or loss, not the data.
 2. **Check shapes and dtypes at every stage** (`print(x.shape, x.dtype, x.device)`). Debuggers work fine: PyTorch is just Python.

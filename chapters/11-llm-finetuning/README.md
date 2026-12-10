@@ -22,10 +22,15 @@ These are rough figures for short sequences (~512 tokens) with gradient checkpoi
 5. **Train:**
    - Settings: LR `1e-4…2e-4`, 1–3 epochs, cosine schedule + warmup, bf16.
    - Gradient checkpointing for bigger models.
+   - Many short examples? Turn on `packing=True` (SFTConfig) to fill each sequence and stop paying for padding.
 6. **Evaluate on held-out data with generation,** not just loss.
+   - Task metric first (exact match, F1, unit tests: whatever "correct" means for you).
+   - Check you didn't break general skills: [`lm-eval-harness`](https://github.com/EleutherAI/lm-evaluation-harness) on a few benchmarks, before vs after.
+   - LLM-as-judge for open-ended answers: useful but biased (length, position, self-preference). Validate it against a few human labels.
 7. **Ship the result:**
    - Save the adapter: `model.save_pretrained(dir)`.
    - Or merge it: `model.merge_and_unload()` gives a plain model for vLLM, llama.cpp, etc.
+   - **After QLoRA, don't merge into the 4-bit base.** Reload the base in bf16, load the adapter on top (`PeftModel.from_pretrained`), then merge.
 
 ## Scripts
 - **`11_lora_manual.py`:** LoRA with a **plain PyTorch loop**, so you can see every step (masking, collate, loop). Expect exact-match accuracy to jump from ~0–30% to ~95–100%.
@@ -33,7 +38,9 @@ These are rough figures for short sequences (~512 tokens) with gradient checkpoi
 - **Changing model:** both take `--model`. Try `Qwen/Qwen2.5-1.5B-Instruct`, `meta-llama/Llama-3.2-1B-Instruct` or `Qwen/Qwen2.5-7B-Instruct` (QLoRA).
 
 ## Gotchas
-- **No `pad_token`?** Set `tok.pad_token = tok.eos_token`.
+- **No `pad_token`?** Set `tok.pad_token = tok.eos_token`, then **build labels from the unpadded sequence** (as `11_lora_manual.py` does).
+  - If you instead mask labels with `labels[input_ids == pad_id] = -100`, every EOS gets masked too. The model never learns to stop and rambles until `max_new_tokens`.
+- **Gradient accumulation:** the loss is per token, so micro-batches with different numbers of answer tokens must be normalized by the total token count (ch08). Recent `Trainer`/TRL versions do this; hand-written loops usually don't.
 - **Generation:** use left padding, `do_sample=False` for eval, and `pad_token_id=`.
 - **Gradient checkpointing with PEFT:**
   - Call `model.enable_input_require_grads()` and pass `use_reentrant=False`.

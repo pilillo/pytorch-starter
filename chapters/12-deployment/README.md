@@ -19,8 +19,8 @@
 
 ## Quantization: smaller and faster inference
 - **Cast to bf16/fp16:** 2× smaller, nearly lossless. Start here on GPU.
-- **int8 dynamic quantization of `Linear`:** about 4× smaller and faster on CPU (`12b_quantization.py`).
-- **Library choice:** new projects should use [`torchao`](https://github.com/pytorch/ao) (`quantize_(model, Int8WeightOnlyConfig())`, int4, float8). It's where PyTorch quantization lives now.
+- **int8 / int4 weight-only (torchao):** 4× / ~8× smaller than fp32 (`12b_quantization.py`). Decode in LLMs is memory-bound, so smaller weights mean faster tokens on GPU.
+- **Library choice:** use [`torchao`](https://github.com/pytorch/ao) (`quantize_(model, Int8WeightOnlyConfig())`, int4, float8). It's where PyTorch quantization lives now. `torch.ao.quantization` is legacy.
 - **LLM formats:**
   - bitsandbytes 4/8-bit (ch11)
   - GPTQ/AWQ for GPU serving
@@ -28,5 +28,5 @@
 
 ## Serving
 - **Simple and sufficient for many apps:** FastAPI + the model loaded once at startup (`12c_serve_fastapi.py`). Run `model.eval()`, wrap inference in `torch.inference_mode()`, and batch requests if traffic is high.
-- **LLMs:** use a dedicated server: **vLLM**, SGLang or TGI. They provide continuous batching, paged KV cache and an OpenAI-compatible API. Example: `vllm serve ./merged-model`.
+- **LLMs:** use a dedicated server: **vLLM** or SGLang. They provide continuous batching, paged KV cache and an OpenAI-compatible API. **ch14** covers it.
 - **High-throughput classic models:** ONNX Runtime / TensorRT, Triton Inference Server, or TorchServe alternatives such as LitServe and Ray Serve.

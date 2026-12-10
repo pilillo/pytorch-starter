@@ -4,7 +4,6 @@
 
 # %%
 import numpy as np
-import torch
 from datasets import load_dataset
 from transformers import (
     AutoModelForSequenceClassification,
@@ -14,9 +13,9 @@ from transformers import (
     TrainingArguments,
 )
 
-from pts import is_smoke, out_dir, smoke
+from pts import get_device, is_smoke, native_bf16, out_dir, smoke
 
-MODEL = smoke("distilbert-base-uncased", "prajjwal1/bert-tiny")
+MODEL = "distilbert-base-uncased"  # small enough for smoke runs too (66M params)
 
 ds = load_dataset("stanfordnlp/sst2")  # columns: idx, sentence, label
 if is_smoke():
@@ -44,7 +43,7 @@ args = TrainingArguments(
     eval_strategy="epoch",
     save_strategy="no",
     logging_steps=smoke(100, 2),
-    bf16=torch.cuda.is_available() and torch.cuda.is_bf16_supported(),
+    bf16=native_bf16(get_device()),
     report_to="none",  # or "tensorboard" / "wandb"
 )
 trainer = Trainer(model=model, args=args, train_dataset=ds["train"], eval_dataset=ds["validation"],

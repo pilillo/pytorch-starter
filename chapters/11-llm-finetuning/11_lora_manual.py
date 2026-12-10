@@ -11,7 +11,7 @@ from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader
 from transformers import AutoModelForCausalLM, AutoTokenizer, get_cosine_schedule_with_warmup
 
-from pts import get_device, out_dir, seed_everything, smoke
+from pts import get_device, native_bf16, out_dir, seed_everything, smoke
 from pts.toy_tasks import evaluate, make_examples
 
 p = argparse.ArgumentParser()
@@ -22,7 +22,8 @@ args = p.parse_known_args()[0]
 
 seed_everything(0)
 device = get_device()
-dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+bf16 = native_bf16(device)  # older GPUs train in fp32 (fp16 training would need a GradScaler)
+dtype = torch.bfloat16 if bf16 else torch.float32
 
 tok = AutoTokenizer.from_pretrained(args.model)
 tok.pad_token = tok.pad_token or tok.eos_token
@@ -70,7 +71,7 @@ model.train()
 for epoch in range(args.epochs):
     for step, batch in enumerate(loader):
         batch = {k: v.to(device) for k, v in batch.items()}
-        with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+        with torch.autocast(device.type, dtype=torch.bfloat16, enabled=bf16):
             loss = model(**batch).loss
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)

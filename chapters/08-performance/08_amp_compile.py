@@ -10,7 +10,7 @@ import torch.nn.functional as F
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 
-from pts import Timer, get_device, smoke
+from pts import Timer, get_device, native_bf16, smoke
 
 device = get_device()
 cuda = device.type == "cuda"
@@ -62,11 +62,11 @@ def bench(name, model, dtype=None, steps=smoke(20, 2)):
 
 # %% Compare: fp32 -> bf16 -> bf16 + compile -> + activation checkpointing
 bench("fp32", Net().to(device))
-if cuda and torch.cuda.is_bf16_supported():
+if native_bf16(device):  # Ampere+; torch.compile's GPU backend (Triton) also needs sm_70+
     bench("bf16 autocast", Net().to(device), torch.bfloat16)
     bench("bf16 + torch.compile", torch.compile(Net().to(device)), torch.bfloat16)
     bench("bf16 + act. checkpointing", Net(ckpt=True).to(device), torch.bfloat16)
-elif cuda:
+elif cuda:  # pre-Ampere: fp16 + GradScaler (on pre-Volta GPUs fp16 is slow: expect no gain)
     bench("fp16 autocast + GradScaler", Net().to(device), torch.float16)
 else:
     print("(no CUDA: skipping mixed-precision/compile benchmarks)")
@@ -81,7 +81,9 @@ accum_steps = 4
 micro_batches = [(torch.randn(B, T, D, device=device), torch.randint(0, 10, (B,), device=device))
                  for _ in range(accum_steps * 2)]
 for i, (xb, yb) in enumerate(micro_batches):
-    loss = F.cross_entropy(model(xb), yb) / accum_steps  # scale so gradients average, not sum
+    # scale so gradients average, not sum (exact here: every micro-batch has B samples; for
+    # variable-length LLM batches divide by the total token count instead, see README)
+    loss = F.cross_entropy(model(xb), yb) / accum_steps
     loss.backward()  # grads accumulate in .grad
     if (i + 1) % accum_steps == 0:
         nn.utils.clip_grad_norm_(model.parameters(), 1.0)

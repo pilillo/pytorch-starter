@@ -84,4 +84,30 @@ def nan_bug():
 
 show("nan", nan_bug)
 print("check for NaN/inf quickly:", torch.isfinite(torch.tensor([1.0, float("nan")])).all().item())
+
+# %% [markdown]
+# ## Silent bugs: no error, just wrong results
+# These are worse than crashes: training "works", the numbers are just bad.
+
+# %% Broadcasting in a loss: (B, 1) vs (B,) silently becomes (B, B)
+pred, target = torch.randn(8, 1), torch.randn(8)
+bad = ((pred - target) ** 2).mean()  # (8,1) - (8,) -> (8,8): every pred vs every target, no warning
+good = ((pred.squeeze(-1) - target) ** 2).mean()
+print(f"broadcast MSE {bad:.3f} vs correct {good:.3f}  (shape was {tuple((pred - target).shape)})")
+# F.mse_loss(pred, target) does the same, but at least emits a UserWarning about the size mismatch
+
+# %% Softmax before cross_entropy: it already applies log_softmax internally
+logits = torch.tensor([[10.0] + [0.0] * 9])  # very confident, correct prediction
+y = torch.tensor([0])
+print(f"CE(logits) {F.cross_entropy(logits, y):.4f} vs CE(softmax(logits)) "
+      f"{F.cross_entropy(logits.softmax(-1), y):.4f}  <- can never get near 0, gradients squashed")
+
+# %% Softmax over the wrong dim: normalizes across the batch instead of across classes
+probs = torch.randn(4, 3).softmax(dim=0)  # should be dim=-1
+print("rows sum to", probs.sum(-1).tolist(), "(should be all 1.0)")
+
+# %% view() instead of transpose: right shape, scrambled data
+x = torch.arange(6).view(1, 3, 2)  # (B, T, C)
+print("view   :", x.view(1, 2, 3).tolist())  # (B, C, T) shape, but values come from the wrong places
+print("permute:", x.permute(0, 2, 1).tolist())  # the real transpose
 print("13 OK")
