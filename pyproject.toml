@@ -21,8 +21,13 @@ llm = [
     "bitsandbytes>=0.45; sys_platform == 'linux'",
     "safetensors",
 ]
-deploy = ["onnx", "onnxscript", "onnxruntime", "fastapi", "uvicorn", "httpx", "safetensors"]
-dev = ["pytest", "ruff", "jupytext", "jupyterlab", "nbconvert", "ipykernel"]
+deploy = ["onnx", "onnxscript", "onnxruntime", "fastapi", "uvicorn", "httpx", "safetensors", "torchao>=0.10"]
+# Older NVIDIA GPUs (compute capability < 7.5: GTX 10xx, Titan V, V100): the default Linux torch wheel has no
+# kernels for them. This extra pulls the CUDA 12.6 build instead: `make setup CUDA=cu126`.
+cu126 = ["torch>=2.6", "torchvision>=0.21"]
+# LLM serving (ch14). Linux + NVIDIA only; heavy, and it pins its own torch version, so `make setup` skips it.
+serve = ["vllm>=0.10; sys_platform == 'linux'"]
+dev = ["pytest", "ruff", "jupytext", "jupyterlab", "nbconvert", "ipykernel", "tensorboard"]
 
 [build-system]
 requires = ["hatchling"]
@@ -32,6 +37,7 @@ build-backend = "hatchling.build"
 packages = ["pts"]
 
 [tool.uv]
+conflicts = [[{ extra = "cu126" }, { extra = "serve" }]]  # vLLM needs compute capability >= 7.0 anyway
 # Modern torch has no Intel-Mac wheels: resolve only for Linux and Apple Silicon.
 environments = [
     "sys_platform == 'linux'",
@@ -48,3 +54,12 @@ ignore = ["E402", "E731", "E741", "B008", "B007", "B905"]  # notebook-style impo
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu126", extra = "cu126" }]
+torchvision = [{ index = "pytorch-cu126", extra = "cu126" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true

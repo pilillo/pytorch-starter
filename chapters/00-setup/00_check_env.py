@@ -13,11 +13,17 @@ print("python      ", platform.python_version())
 print("torch       ", torch.__version__)
 print("CUDA avail. ", torch.cuda.is_available())
 if torch.cuda.is_available():
-    print("CUDA (torch)", torch.version.cuda, "| cuDNN", torch.backends.cudnn.version())
+    print("CUDA (torch)", torch.version.cuda, "| built for", " ".join(torch.cuda.get_arch_list()))
     for i in range(torch.cuda.device_count()):
         p = torch.cuda.get_device_properties(i)
         print(f"GPU {i}: {p.name} | {p.total_memory / 2**30:.1f} GiB | sm_{p.major}{p.minor}")
-    print("bf16 support", torch.cuda.is_bf16_supported())  # True on Ampere (RTX 30xx) and newer
+        # kernels for sm_XY also run on sm_XZ with Z >= Y (same major): sm_60 binaries cover an sm_61 GTX 1080
+        built = ["".join(filter(str.isdigit, a)) for a in torch.cuda.get_arch_list() if a.startswith("sm_")]
+        if not any(int(a[:-1]) == p.major and int(a[-1]) <= p.minor for a in built):  # old GPU + new wheel
+            raise SystemExit(f"\n!! This torch build has no kernels for sm_{p.major}{p.minor}. "
+                             "Reinstall with `make setup CUDA=cu126` (see chapters/00-setup/README.md).")
+    print("cuDNN       ", torch.backends.cudnn.version())
+    print("native bf16 ", torch.cuda.get_device_capability() >= (8, 0))  # Ampere (RTX 30xx) and newer
 print("MPS avail.  ", torch.backends.mps.is_available())
 device = get_device()
 print("-> using", device)
