@@ -9,6 +9,8 @@ dependencies = [
     "numpy",
     "matplotlib",
     "tqdm",
+    "scikit-learn>=1.4",   # ch15-17: gradient-boosting baseline, metrics, splits, cross-validation
+    "pandas",              # ch15: the Adult tabular dataset
 ]
 
 [project.optional-dependencies]

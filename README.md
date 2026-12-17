@@ -29,14 +29,18 @@ make smoke        # run every script in tiny mode (minutes)
 | 12 | [Deployment](chapters/12-deployment) | safetensors, torch.export, ONNX, quantization, FastAPI | 20′ |
 | 13 | [Debugging](chapters/13-debugging-pitfalls) | error → fix table, classic and silent bugs reproduced | 15′ |
 | 14 | [LLM serving](chapters/14-llm-serving) | prefill vs decode, TTFT/throughput, streaming, vLLM + LoRA | 25′ |
+| 15 | [Tabular & time series](chapters/15-tabular-timeseries) | categorical embeddings, gradient-boosting baseline, windows, time splits, LSTM/Conv1d, packing | 25′ |
+| 16 | [Evaluation & metrics](chapters/16-evaluation) | splits, cross-validation, imbalance, precision/recall/PR-AUC, thresholds, calibration | 20′ |
+| 17 | [Making training work](chapters/17-training-recipes) | under/overfitting, init, norm layers, regularization, LR range test, hyperparameter search | 20′ |
 
 **Short on time?** [`CHEATSHEET.md`](CHEATSHEET.md) is the whole thing on one page.
 
 ## Paths
-- **"I need to train a model":** 01 → 02 → 03 → 04 → **05** → 06 or 07 → 08
-- **"I need to fine-tune an LLM":** 01 (skim) → **05** → 10 → **11** → 12
+- **"I need to train a model":** 01 → 02 → 03 → 04 → **05** → 06 or 07 → 08 → 16 → 17
+- **"I have tabular data or time series":** 01 → 04 → **05** → **15** → 16 → 17
+- **"I need to fine-tune an LLM":** 01 (skim) → **05** → 10 → **11** → 12, then [llm-tuning-playground](https://github.com/pilillo/llm-tuning-playground) for SFT, DPO and GRPO driven by configs
 - **"I need to serve an LLM":** 07 (incl. 07b) → 10 → **14** → 12 (quantization)
-- **"My training is broken or slow":** 13 → 08
+- **"My training is broken or slow":** 13 → 17 → 08
 
 ## Conventions
 - **Scripts are notebooks too:** they use [jupytext](https://jupytext.readthedocs.io) `# %%` cells. `make notebooks` generates `notebooks/` from them (gitignored), so edit the `.py` scripts: they're the source of truth.

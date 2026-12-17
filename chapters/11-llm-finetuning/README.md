@@ -48,6 +48,7 @@ These are rough figures for short sequences (~512 tokens) with gradient checkpoi
 - **Loss goes to 0 fast and outputs get weird:** overfitting. Lower the epochs or LR, or add data.
 - **Data quirks show up in outputs:** the model learns whatever your data does, including its formatting mistakes. Inspect samples before training.
 - **Going further:**
+  - [llm-tuning-playground](https://github.com/pilillo/llm-tuning-playground) is the follow-up: SFT, DPO and GRPO with LoRA/QLoRA, driven by YAML configs, with before/after evaluation, chat and merging. It runs on CUDA, Apple Silicon or CPU.
   - `trl` also has `DPOTrainer` (preference tuning) and `GRPOTrainer` (RL with rewards).
   - `unsloth` speeds up single-GPU fine-tuning.
   - `vLLM` handles fast serving.

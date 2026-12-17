@@ -93,6 +93,20 @@ vllm bench serve --model <model> --dataset-name random --max-concurrency 16   # 
 - **Decode is memory-bound:** tok/s per stream ≤ bandwidth / weight bytes. Quantize weights, batch users.
 - **KV cache bytes** = 2 · layers · kv_heads · head_dim · tokens · bytes (07b). It caps concurrency.
 
+## Tables, time series, evaluation
+```python
+emb = nn.Embedding(n_values + 1, min(32, (n_values + 1) // 2))  # id 0 = unknown; fit vocab/scalers on TRAIN only
+out, h_n = nn.GRU(F, H, batch_first=True)(x)    # out (B,T,H); h_n (layers,B,H): not batch-first
+pack_padded_sequence(x, lengths, batch_first=True, enforce_sorted=False)   # variable lengths
+nn.BCEWithLogitsLoss(pos_weight=torch.tensor([n_neg / n_pos]))            # imbalance (or tune the threshold)
+probs = (logits / T).softmax(-1)                # temperature scaling: fit T on val NLL; accuracy unchanged
+```
+- **Baselines first:** gradient-boosted trees on tables, seasonal naive on time series, "always majority" for classes.
+- **Split by time or group** when rows aren't independent. Train fits, val chooses, test reports once.
+- **Rare positives:** report precision, recall, PR-AUC; pick the threshold on validation.
+- **Underfit** (train and val bad): bigger model, tune LR. **Overfit** (gap): data, augmentation, weight decay, dropout.
+- **LR range test:** raise LR exponentially, start ~10× below the loss minimum. Random search on a log scale.
+
 ## When things break
 - **Overfit one batch.** Check `print(x.shape, x.dtype, x.device)`.
 - **Initial loss sanity check:** ≈ `ln(C)` for C classes.
